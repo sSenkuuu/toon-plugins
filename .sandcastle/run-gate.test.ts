@@ -98,6 +98,39 @@ test('a GitHub expression in env or working-directory skips the step too', () =>
   assert.match(notes.join('\n'), /Secretive/);
 });
 
+test('a step inherits workflow and job env and working-directory, step wins', () => {
+  const { steps } = gateFromCi(`env:
+  WF: wf
+  SHARED: workflow
+defaults:
+  run:
+    working-directory: root
+jobs:
+  gate:
+    env:
+      JOB: job
+      SHARED: job
+    defaults:
+      run:
+        working-directory: pkg
+    steps:
+      - name: Build
+        run: make
+`);
+  assert.deepEqual(
+    steps.map((s) => s.command),
+    ["cd 'pkg' && export WF='wf' SHARED='job' JOB='job' && make"]
+  );
+});
+
+test('an inherited env expression skips the step with a note', () => {
+  const { steps, notes } = gateFromCi(
+    'env:\n  T: ${{ secrets.T }}\njobs:\n  gate:\n    steps:\n      - name: Build\n        run: make\n'
+  );
+  assert.deepEqual(steps, []);
+  assert.match(notes.join('\n'), /Build/);
+});
+
 test('the expression note names the expression syntax literally', () => {
   const { notes } = gateFromCi('jobs:\n  gate:\n    steps:\n      - run: echo ${{ x }}\n');
   assert.match(notes.join('\n'), /a \$\{\{ \}\} expression/);
