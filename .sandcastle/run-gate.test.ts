@@ -131,6 +131,87 @@ test('an inherited env expression skips the step with a note', () => {
   assert.match(notes.join('\n'), /Build/);
 });
 
+
+test('an inherited non-POSIX shell skips the step with a note', () => {
+  // The reviewer's fixture: defaults.run.shell python + working-directory pkg.
+  const { steps, notes } = gateFromCi(`defaults:
+  run:
+    shell: python
+    working-directory: pkg
+jobs:
+  gate:
+    steps:
+      - name: Build
+        run: print("hi")
+`);
+  assert.deepEqual(steps, []);
+  assert.match(notes.join('\n'), /Build/);
+  assert.match(notes.join('\n'), /python/);
+});
+
+test('a job-level non-POSIX shell skips the step even when the workflow shell is bash', () => {
+  const { steps, notes } = gateFromCi(`defaults:
+  run:
+    shell: bash
+jobs:
+  gate:
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Build
+        run: make
+`);
+  assert.deepEqual(steps, []);
+  assert.match(notes.join('\n'), /pwsh/);
+});
+
+test('an inherited POSIX shell runs the step', () => {
+  const { steps } = gateFromCi(`defaults:
+  run:
+    shell: bash
+    working-directory: pkg
+jobs:
+  gate:
+    steps:
+      - name: Build
+        run: make
+`);
+  assert.deepEqual(
+    steps.map((s) => s.command),
+    ["cd 'pkg' && make"]
+  );
+});
+
+test('a step shell overrides an inherited shell', () => {
+  const { steps: runs } = gateFromCi(`defaults:
+  run:
+    shell: python
+jobs:
+  gate:
+    steps:
+      - name: Build
+        shell: bash
+        run: make
+`);
+  assert.deepEqual(
+    runs.map((s) => s.command),
+    ['make']
+  );
+  const { steps: skipped, notes } = gateFromCi(`defaults:
+  run:
+    shell: bash
+jobs:
+  gate:
+    steps:
+      - name: Build
+        shell: pwsh
+        run: make
+`);
+  assert.deepEqual(skipped, []);
+  assert.match(notes.join('\n'), /pwsh/);
+});
+
 test('the expression note names the expression syntax literally', () => {
   const { notes } = gateFromCi('jobs:\n  gate:\n    steps:\n      - run: echo ${{ x }}\n');
   assert.match(notes.join('\n'), /a \$\{\{ \}\} expression/);
