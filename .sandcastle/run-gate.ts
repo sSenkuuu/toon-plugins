@@ -61,7 +61,7 @@ export interface Gate {
 
 const GATE_JOBS = ['gate', 'checks'] as const;
 
-const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\''`)}'`;
+const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`;
 
 interface CiStep {
   name?: unknown;
