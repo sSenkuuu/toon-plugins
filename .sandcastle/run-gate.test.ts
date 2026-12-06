@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { gateFromCi, runGate } from './run-gate.ts';
+import { gateFromCi, loadGate, runGate } from './run-gate.ts';
 
 const CI = `
 name: CI
@@ -165,4 +165,31 @@ test('a step containing single quotes survives the quoting', async () => {
   );
   assert.equal(result.failure!.exitCode, 3);
   assert.equal(result.failure!.output.trim(), "one quoted it's it's");
+});
+
+// A sandbox whose exec answers `git show` from a canned ci.yml, recording the ref it
+// was asked for.
+const gitShowSandbox = (ciYaml: string) => {
+  const seen: string[] = [];
+  const sandbox = {
+    exec: async (script: string) => {
+      seen.push(script);
+      return { exitCode: 0, stdout: ciYaml, stderr: '' };
+    },
+  } as unknown as Parameters<typeof loadGate>[0];
+  return { sandbox, seen };
+};
+
+test('loadGate reads ci.yml from a pinned commit SHA, not a branch name', async () => {
+  const sha = 'b296e1dfb2a490551c43498bf4f2113c7f4609b2';
+  const { sandbox, seen } = gitShowSandbox(CI);
+  const gate = await quietly(() => loadGate(sandbox, sha));
+
+       assert.deepEqual(seen, [`git show ${sha}:.github/workflows/ci.yml`]);
+    assert.deepEqual(gate, gateFromCi(CI));
+});
+
+test('loadGate refuses a bare branch name', async () => {
+  const { sandbox } = gitShowSandbox(CI);
+  await assert.rejects(() => loadGate(sandbox, 'main'), /pinned commit SHA/);
 });
