@@ -112,8 +112,7 @@ const BASE_SHA: string = (() => {
           throw new Error(`Could not resolve ${BASE} to a commit SHA (got: ${JSON.stringify(sha)}).`);
     }
   return sha;
-})();
-  
+})();  
 
 /** The only push URLs this runner will send a credential to. */
 const PUSH_URLS = new Set([`https://github.com/${REPO}`, `https://github.com/${REPO}.git`]);
