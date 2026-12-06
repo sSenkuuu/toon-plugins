@@ -314,8 +314,7 @@ test('a backtick after an even run of backslashes still opens a span', () => {
   const text = 'Two backslashes \\\\`toon send r` end the span.';
   
     assert.deepEqual(inlineSpans(text), ['toon send r']);
-  
-})
+  ;})
 
 test('a flag on a line continued with a backslash is the command\'s', () => {
   const text = ['```sh', 'toon send <to> \\', '  --max-fee 3 \\', '  --relay r', '```'].join('\n');
