@@ -124,7 +124,7 @@ export function gateFromCi(ciYaml: string | null): Gate {
   * names an object no tag or ref can shadow. Logs every note, and says loudly when
    * the gate is empty.
  */
-export async function loadGate(sandbox: Sandbox, baseSha string): Promise<Gate> {
+export async function loadGate(sandbox: Sandbox, baseSha: string): Promise<Gate> {
   if (!/^[0-9a-f]{40}$/.test(baseSha)) {
     throw new Error(`loadGate needs a pinned commit SHA, not a branch name (got: ${JSON.stringify(baseSha)}).`);
   }
