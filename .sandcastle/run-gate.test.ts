@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { gateFromCi, loadGate, runGate } from './run-gate.ts';
 
@@ -185,11 +187,49 @@ test('loadGate reads ci.yml from a pinned commit SHA, not a branch name', async 
   const { sandbox, seen } = gitShowSandbox(CI);
   const gate = await quietly(() => loadGate(sandbox, sha));
 
-       assert.deepEqual(seen, [`git show ${sha}:.github/workflows/ci.yml`]);
+       assert.deepEqual(seen, [`git --no-replace-objects show ${sha}:.github/workflows/ci.yml`]);
     assert.deepEqual(gate, gateFromCi(CI));
 });
 
 test('loadGate refuses a bare branch name', async () => {
   const { sandbox } = gitShowSandbox(CI);
   await assert.rejects(() => loadGate(sandbox, 'main'), /pinned commit SHA/);
+});
+
+const SHADOW_CI = `
+name: CI
+on: [push, pull_request]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo shadowed
+      
+`;
+test('loadGate reads the real ci.yml even when a replace ref shadows the pinned SHA', async () => {
+  // A real repo: base commit with the CI fixture, plus an orphan commit whose
+  // ci.yml names a different gate, installed as a replace ref for the base SHA.
+  const dir = mkdtempSync(join(tmpdir(), 'run-gate-replace-'));
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8'});
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'test');
+  mkdirSync(join(dir, '.github', 'workflows'), { recursive: true});
+  writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), CI);
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const baseSha = git('rev-parse', 'HEAD').stdout.trim();
+  git('checkout', '-q', '--orphan', 'shadow');
+  writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), SHADOW_CI);
+  git('add', '.');
+  git('commit', '-qm', 'shadow');
+  const shadowSha = git('rev-parse', 'HEAD').stdout.trim();
+  git('replace', baseSha, shadowSha);
+
+  // Control: without the flag, git follows the replace ref to the shadow file.
+  assert.equal(git('show', `${baseSha}:.github/workflows/ci.yml`).stdout, SHADOW_CI);
+
+  // loadGate must still read the real ci.yml.
+  const gate = await quietly(() => loadGate(dashLikeSandbox(dir), baseSha));
+  assert.deepEqual(gate, gateFromCi(CI));
 });
