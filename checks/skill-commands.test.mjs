@@ -307,7 +307,8 @@ test('an escaped backtick opens no span, so a later command is still found', () 
 
     assert.deepEqual(inlineSpans(text), ['toon send --max-fee 3']);
   assert.deepEqual(namedCommands(text, 'toon'), [['send']]);
-  assert.deepEqual(namedFlags(text, 'toon'), [{ command: ['send'], flag: '--max-fee' }])})
+  assert.deepEqual(namedFlags(text, 'toon'), [{ command: ['send'], flag: '--max-fee' }]);
+});
 
 test('an escaped backtick plus a span still yields the span', () => {
     const text = 'Write \\``toon send` for a literal backtick and a span.';
