@@ -172,7 +172,13 @@ export function inlineSpans(text) {
     if (open === null) {
       // An escaped backtick is text, not a delimiter: letting it open a span would
       // swallow every later span up to the next run of the same length.
-      if (isEscaped(text, run.index)) continue;
+        if (isEscaped(text, run.index)) {
+          // Only the first backtick of the run is escaped: consume it and re-scan
+          // the rest of the run as a potential opener, so an escaped backtick
+          // followed by a real span still yields that span.
+          if (run[0].length > 1) runs.lastIndex = run.index + 1;
+          continue;
+    }
       open = run;
     } else if (run[0].length === open[0].length) {
       const body = text.slice(open.index + open[0].length, run.index).replace(/\n/g, ' ');
