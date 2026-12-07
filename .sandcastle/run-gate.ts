@@ -120,15 +120,16 @@ export function gateFromCi(ciYaml: string | null): Gate {
   * The gate for the branch under test: ci.yml as it is at `baseSha`, a commit SHA the
   * host resolved before the sandbox started (see agent-implement-issue.ts). A bare
    * branch name must never reach this function: inside the sandbox an agent session
- * could tag an orphan commit as that name and choose its own gate, and a full SHA
-  * names an object no tag or ref can shadow. Logs every note, and says loudly when
-   * the gate is empty.
- */
+ * could tag an orphan commit as that name and choose its own gate. A full SHA alone
+   * is not enough either: a replace ref (`git replace <sha> <orphan>`) makes `git show`
+     * return another commit's file, so the read below passes `--no-replace-objects`.
+       * Logs every note, and says loudly when the gate is empty.
+  /
 export async function loadGate(sandbox: Sandbox, baseSha: string): Promise<Gate> {
   if (!/^[0-9a-f]{40}$/.test(baseSha)) {
     throw new Error(`loadGate needs a pinned commit SHA, not a branch name (got: ${JSON.stringify(baseSha)}).`);
   }
-  const shown = await sandbox.exec(`git show ${baseSha}:.github/workflows/ci.yml`);
+  const shown = await sandbox.exec(`git --no-replace-objects show ${baseSha}:.github/workflows/ci.yml`);
   const gate = gateFromCi(shown.exitCode === 0 ? shown.stdout : null);
   for (const note of gate.notes) console.log(`  [gate] NOTE: ${note}`);
   return gate;
