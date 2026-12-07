@@ -203,9 +203,9 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - run: echo shadowed
-      
+      - run: echo shadowed      
 `;
+
 test('loadGate reads the real ci.yml even when a replace ref shadows the pinned SHA', async () => {
   // A real repo: base commit with the CI fixture, plus an orphan commit whose
   // ci.yml names a different gate, installed as a replace ref for the base SHA.
