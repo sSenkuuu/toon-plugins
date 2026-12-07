@@ -101,8 +101,10 @@ const REPO: string = (() => {
   * starts. The runner must never hand the sandbox a bare branch name: inside it an
  * agent session could tag an orphan commit as `main` and choose its own gate (and
   * its own ahead count), and merely qualifying `refs/heads/main` would not suffice,
- * since the session can `update-ref` that too. A full SHA names an object no tag
-  * or ref can shadow.
+ * since the session can `update-ref` that too. A full SHA alone is not enough
+  * either: a replace ref (`git replace <sha> <orphan>`) makes `git show` and
+   * `git rev-list` follow another commit, so both sandbox git reads below pass
+    * `--no-replace-objects`.
    */
 const BASE_SHA: string = (() => {
     const sha = execFileSync('gh', ['api', `repos/${REPO}/branches/${BASE}`, '--jq', '.commit.sha'], {
@@ -256,7 +258,7 @@ async function main() {
     // added any. A rerun of an issue whose earlier run committed the implementation
     // and then failed later finds nothing left to do, and should go on to review,
     // gate and PR rather than fail (toon-protocol/connector#1436).
-    const ahead = await sandbox.exec(`git rev-list --count ${BASE_SHA}..HEAD`);
+    const ahead = await sandbox.exec(`git --no-replace-objects rev-list --count ${BASE_SHA}..HEAD`);
     const commitsOnBranch = ahead.exitCode === 0 ? Number(ahead.stdout.trim()) : NaN;
     if (!(commitsOnBranch > 0)) {
       throw new Error(
