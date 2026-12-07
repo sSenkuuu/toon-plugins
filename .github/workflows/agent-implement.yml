@@ -199,7 +199,7 @@ jobs:
       # unlabelled 64-hex key looks like a hash and survives, so don't treat these
       # artifacts as safe to publish a secret through.
       - name: Redact credentials from agent logs
-      id: redact
+        id: redact
         if: always()
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
