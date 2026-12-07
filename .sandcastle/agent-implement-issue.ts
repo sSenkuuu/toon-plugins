@@ -266,7 +266,7 @@ async function main() {
     }
 
     // Publish right away, so a run that dies later still leaves its work on the remote.
-    const published = await pushBranch(sandbox, 'push:implement', { bestEffort: true });
+    await pushBranch(sandbox, 'push:implement', { bestEffort: true });
 
     // 2. Review: /code-review in a second fresh session, so the reviewer is not
     //    the session that wrote the code. It commits its in-scope fixes.
