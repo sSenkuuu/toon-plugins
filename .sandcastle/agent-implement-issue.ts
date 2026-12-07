@@ -37,7 +37,7 @@ import { docker } from '@ai-hero/sandcastle/sandboxes/docker';
 import { sandboxSecrets } from './sandbox-secrets.ts';
 import { mintAppToken } from './mint-app-token.ts';
 import { fixPrompt, loadGate, runGate } from './run-gate.ts';
-import { BLOCKED_SIGNAL, COMPLETE_SIGNAL, implementOutcome } from './implement-outcome.ts';
+import { BLOCKED_SIGNAL, COMPLETE_SIGNAL, implementOutcome, noSignalError } from './implement-outcome.ts';
 
 const issueNumber: string = (() => {
   const value = process.env.SANDCASTLE_ISSUE_NUMBER?.trim();
@@ -242,11 +242,8 @@ async function main() {
     // and the work must not be presented as done. Publish what exists so the
     // partial work survives, then fail instead of opening a PR.
     if (outcome === 'no-signal') {
-      await pushBranch(sandbox, 'push:implement', { bestEffort: true });
-      throw new Error(
-        'The implement run did not signal completion within 10 sessions, so no PR was opened. ' +
-          `The partial work is on '${branch}'.`
-      );
+      const published = await pushBranch(sandbox, 'push:implement', { bestEffort: true });
+      throw new Error(noSignalError(published, branch));
     }
 
     // What matters is whether the branch has work on it, not whether this session
@@ -269,7 +266,7 @@ async function main() {
     }
 
     // Publish right away, so a run that dies later still leaves its work on the remote.
-    await pushBranch(sandbox, 'push:implement', { bestEffort: true });
+    const published = await pushBranch(sandbox, 'push:implement', { bestEffort: true });
 
     // 2. Review: /code-review in a second fresh session, so the reviewer is not
     //    the session that wrote the code. It commits its in-scope fixes.
