@@ -23,3 +23,22 @@ export function implementOutcome(
   if (completionSignal === COMPLETE_SIGNAL) return 'complete';
   return 'no-signal';
 }
+
+/**
+ * Error for a run that exhausted its sessions without signalling.
+ * The message must not claim the partial work is saved when the
+ * best-effort publish failed: then it may only exist in the sandbox,
+ * which is discarded with the run.
+ */
+export function noSignalError(published: boolean, branch: string): string {
+  if (published) {
+    return (
+      'The implement run did not signal completion within 10 sessions, so no PR was opened. ' +
+      `The partial work is on '${branch}'.`
+    );
+  }
+  return (
+    'The implement run did not signal completion within 10 sessions, so no PR was opened. ' +
+    'The partial work was not saved to the remote, so it may only exist in the sandbox.'
+  );
+}
